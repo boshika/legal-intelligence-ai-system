@@ -131,19 +131,35 @@ class QualityValidator:
         - Cap the final score at 1.0
         """
         score = 0.0
+        content_lower = content.lower()
 
-        # TODO 4: Implement coherence scoring algorithm
-        # YOUR CODE HERE (approximately 30-40 lines)
-        # Steps:
-        # 1. Check paragraph structure (split by '\n\n')
-        # 2. Count logical connectors
-        # 3. Check for structured thinking markers
-        # 4. Measure content depth (sentence count)
-        # 5. Calculate final score (cap at 1.0)
+        # 1. Paragraph structure
+        paragraphs = [p for p in content.split('\n\n') if p.strip()]
+        if len(paragraphs) >= 2:
+            score += 0.3
 
-        # BROKEN IMPLEMENTATION - FIX THIS!
-        logger.warning("TODO 4 not implemented: Coherence scoring broken")
-        return 0.0  # Always returns 0 - FIX THIS!
+        # 2. Logical connectors
+        connectors = [
+            "therefore", "however", "furthermore", "consequently", "moreover",
+            "additionally", "thus", "hence", "accordingly", "nevertheless",
+        ]
+        if any(connector in content_lower for connector in connectors):
+            score += 0.2
+
+        # 3. Structured thinking markers
+        structure_markers = [
+            "first", "second", "third", "finally", "lastly", "in conclusion",
+            "1.", "2.", "3.",
+        ]
+        if any(marker in content_lower for marker in structure_markers):
+            score += 0.2
+
+        # 4. Content depth (sentence count)
+        sentences = [s for s in content.split('.') if len(s.strip()) > 5]
+        if len(sentences) >= 8:
+            score += 0.3
+
+        return min(score, 1.0)
 
     def calculate_groundedness_score(
         self,
@@ -190,21 +206,57 @@ class QualityValidator:
         - Check coverage of expected_elements list
         - Cap the final score at 1.0
         """
-        score = 0.0
+        content_lower = content.lower()
 
-        # TODO 5: Implement groundedness scoring algorithm
-        # YOUR CODE HERE (approximately 35-45 lines)
-        # Steps:
-        # 1. Define section-specific keywords dictionary
-        # 2. Get keywords for this section_type
-        # 3. Calculate keyword coverage
-        # 4. Check for reasoning indicators
-        # 5. Check expected elements coverage
-        # 6. Calculate final score (cap at 1.0)
+        # 1. Section-specific keywords (stems, so plural/verb/noun forms all match
+        # as substrings - e.g. "recommend" matches "recommend", "recommends",
+        # "recommendation", "recommended").
+        keywords_map = {
+            "liability_assessment": [
+                "liability", "negligence", "breach", "duty", "causation", "claim",
+                "evidence", "precedent",
+            ],
+            "damage_calculation": [
+                "damage", "compensat", "calculat", "quantum", "loss", "profit", "economic",
+            ],
+            "prior_art_analysis": [
+                "prior art", "patent", "novel", "obvious", "claim", "valid",
+            ],
+            "competitive_landscape": [
+                "competit", "market", "position", "licens",
+            ],
+            "risk_assessment": [
+                "risk", "probab", "impact", "mitigat",
+            ],
+            "strategic_recommendations": [
+                "recommend", "strateg", "implement", "action",
+            ],
+        }
+        keywords = keywords_map.get(section_type, [])
 
-        # BROKEN IMPLEMENTATION - FIX THIS!
-        logger.warning("TODO 5 not implemented: Groundedness scoring broken")
-        return 0.0  # Always returns 0 - FIX THIS!
+        # 2. Keyword coverage - up to 0.4 points
+        if keywords:
+            matched_keywords = sum(1 for kw in keywords if kw in content_lower)
+            keyword_score = (matched_keywords / len(keywords)) * 0.4
+        else:
+            keyword_score = 0.0
+
+        # 3. Reasoning indicators - up to 0.3 points
+        reasoning_phrases = [
+            "based on", "because", "due to", "as a result", "therefore", "since", "given that",
+        ]
+        reasoning_count = sum(1 for phrase in reasoning_phrases if phrase in content_lower)
+        reasoning_score = min(reasoning_count / 3, 1.0) * 0.3
+
+        # 4. Expected elements coverage - up to 0.3 points
+        if expected_elements:
+            covered = sum(1 for element in expected_elements if element.lower() in content_lower)
+            elements_score = (covered / len(expected_elements)) * 0.3
+        else:
+            elements_score = 0.3
+
+        score = keyword_score + reasoning_score + elements_score
+        return min(score, 1.0)
 
     def _calculate_completeness_score(self, content: str, expected_elements: List[str]) -> float:
         """Calculate how completely the content addresses requirements."""
